@@ -224,6 +224,121 @@
       color: #7c3aed;
       text-decoration: none;
     }
+
+    .ignored-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      border-top: 1px solid #27272a;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #71717a;
+      user-select: none;
+      transition: background 0.15s;
+    }
+
+    .ignored-toggle:hover {
+      background: #18181b;
+    }
+
+    .ignored-badge {
+      background: #ef4444;
+      color: white;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 100px;
+      min-width: 18px;
+      text-align: center;
+    }
+
+    .ignored-badge.empty {
+      background: #3f3f46;
+      color: #71717a;
+    }
+
+    .ignored-chevron {
+      font-size: 14px;
+      display: inline-block;
+      transition: transform 0.2s;
+    }
+
+    .ignored-chevron.open {
+      transform: rotate(90deg);
+    }
+
+    .ignored-list {
+      padding: 0 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ignored-empty {
+      font-size: 12px;
+      color: #52525b;
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    .ignored-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 8px;
+    }
+
+    .ignored-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ignored-domain {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      color: #f4f4f5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ignored-expires {
+      font-size: 10px;
+      color: #71717a;
+      margin-top: 2px;
+    }
+
+    .ignored-remove {
+      background: none;
+      border: 1px solid #3f3f46;
+      color: #71717a;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      padding: 0;
+      line-height: 1;
+    }
+
+    .ignored-remove:hover {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: #ef4444;
+      color: #ef4444;
+    }
   </style>
 </head>
 <body>
@@ -250,6 +365,17 @@
       <input type="number" id="threshold" class="threshold-input" min="1" max="365" value="30">
       <span class="threshold-unit" data-i18n="days">jours</span>
     </div>
+  </div>
+
+  <div id="ignored-section">
+    <div class="ignored-toggle" id="ignored-toggle">
+      <span data-i18n="acceptedRisks">Risques acceptés</span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="ignored-badge empty" id="ignored-badge">0</span>
+        <span class="ignored-chevron" id="ignored-chevron">›</span>
+      </div>
+    </div>
+    <div class="ignored-list" id="ignored-list" style="display:none"></div>
   </div>
 
   <div class="footer" id="footer">

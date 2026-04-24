@@ -143,6 +143,25 @@
   "bannerDismiss": {
     "message": "I understand, continue"
   },
+  "bannerIgnore": {
+    "message": "Ignore for 24 hours"
+  },
+  "contextMenuTitle": {
+    "message": "🛡 Domain Guard — Ignored sites"
+  },
+  "contextMenuEmpty": {
+    "message": "(no ignored sites)"
+  },
+  "acceptedRisks": {
+    "message": "Accepted risks"
+  },
+  "noAcceptedRisks": {
+    "message": "No accepted risks"
+  },
+  "expiresIn": {
+    "message": "Expires in $TIME$",
+    "placeholders": { "time": { "content": "$1" } }
+  },
   "close": {
     "message": "Close"
   }

@@ -142,6 +142,10 @@
           margin: 0 0 28px;
         }
 
+        .dg-popup {
+          position: relative;
+        }
+
         .dg-close {
           background: rgba(255, 255, 255, 0.1);
           border: 1px solid rgba(255, 255, 255, 0.2);
@@ -161,6 +165,26 @@
           border-color: rgba(239, 68, 68, 0.6);
           transform: translateY(-1px);
         }
+
+        .dg-ignore {
+          position: absolute;
+          bottom: 8px;
+          right: 8px;
+          background: none;
+          border: none;
+          color: rgba(254, 202, 202, 0.4);
+          font-size: 11px;
+          font-family: inherit;
+          cursor: pointer;
+          text-decoration: underline;
+          text-underline-offset: 2px;
+          padding: 4px 0;
+          transition: color 0.2s ease;
+        }
+
+        .dg-ignore:hover {
+          color: rgba(254, 202, 202, 0.75);
+        }
       </style>
 
       <div class="dg-overlay">
@@ -176,14 +200,20 @@
             ${i18n("bannerVerify")}
           </div>
           <button class="dg-close" title="${i18n("close")}">${i18n("bannerDismiss")}</button>
+          <button class="dg-ignore">${i18n("bannerIgnore")}</button>
         </div>
       </div>
     `;
-        shadow.querySelector(".dg-close").addEventListener("click", () => {
+        const dismiss = () => {
             const overlay = shadow.querySelector(".dg-overlay");
             overlay.style.transition = "opacity 0.3s ease";
             overlay.style.opacity = "0";
             setTimeout(() => host.remove(), 300);
+        };
+        shadow.querySelector(".dg-close").addEventListener("click", dismiss);
+        shadow.querySelector(".dg-ignore").addEventListener("click", () => {
+            chrome.runtime.sendMessage({ type: "IGNORE_DOMAIN", domain: data.domain });
+            dismiss();
         });
         function insert() {
             if (document.body) {

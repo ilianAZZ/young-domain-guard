@@ -2,6 +2,7 @@
 const DEFAULT_THRESHOLD_DAYS = 30;
 const CACHE_TTL_MS = 1000 * 60 * 60 * 4; // 4 hours
 const RDAP_TIMEOUT_MS = 8000;
+const IGNORE_DURATION_MS = 1000 * 60 * 60 * 24; // 24 hours
 const cache = new Map();
 function extractRootDomain(hostname) {
     const parts = hostname.replace(/^www\./, "").split(".");
@@ -127,6 +128,71 @@ async function checkDomain(domain) {
     cache.set(domain, result);
     return result;
 }
+async function getIgnoredDomains() {
+    try {
+        const data = await chrome.storage.local.get("ignoredDomains");
+        return data.ignoredDomains || {};
+    }
+    catch {
+        return {};
+    }
+}
+async function isIgnored(domain) {
+    const ignored = await getIgnoredDomains();
+    const expiry = ignored[domain];
+    if (!expiry)
+        return false;
+    if (Date.now() > expiry) {
+        delete ignored[domain];
+        await chrome.storage.local.set({ ignoredDomains: ignored });
+        return false;
+    }
+    return true;
+}
+async function ignoreDomain(domain) {
+    const ignored = await getIgnoredDomains();
+    ignored[domain] = Date.now() + IGNORE_DURATION_MS;
+    await chrome.storage.local.set({ ignoredDomains: ignored });
+    rebuildContextMenu();
+}
+async function rebuildContextMenu() {
+    if (!chrome.contextMenus)
+        return;
+    try {
+        await chrome.contextMenus.removeAll();
+        const ignored = await getIgnoredDomains();
+        const active = Object.entries(ignored).filter(([, expiry]) => Date.now() < expiry);
+        chrome.contextMenus.create({
+            id: "dg-root",
+            title: chrome.i18n.getMessage("contextMenuTitle"),
+            contexts: ["all"],
+        });
+        if (active.length === 0) {
+            chrome.contextMenus.create({
+                id: "dg-empty",
+                parentId: "dg-root",
+                title: chrome.i18n.getMessage("contextMenuEmpty"),
+                enabled: false,
+                contexts: ["all"],
+            });
+        }
+        else {
+            for (const [domain, expiry] of active) {
+                const until = new Date(expiry).toLocaleString();
+                chrome.contextMenus.create({
+                    id: `dg-ignored-${domain}`,
+                    parentId: "dg-root",
+                    title: `${domain} — until ${until}`,
+                    contexts: ["all"],
+                });
+            }
+        }
+    }
+    catch (e) {
+        console.warn("[YoungDomainGuard] contextMenu rebuild failed:", e);
+    }
+}
+rebuildContextMenu();
 async function getThreshold() {
     try {
         const data = await chrome.storage.local.get("thresholdDays");
@@ -138,7 +204,7 @@ async function getThreshold() {
 }
 function updateBadge(tabId, result) {
     const api = chrome.action;
-    if (result.status === "danger") {
+    if (result.status === "danger" || result.status === "ignored") {
         api.setBadgeText({ text: "\u26a0", tabId });
         api.setBadgeBackgroundColor({ color: "#EF4444", tabId });
         api.setIcon({
@@ -205,13 +271,41 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             chrome.action.setBadgeText({ text: "\u2026", tabId });
             chrome.action.setBadgeBackgroundColor({ color: "#94A3B8", tabId });
         }
-        checkDomain(domain).then((result) => {
-            if (tabId)
-                updateBadge(tabId, result);
-            sendResponse({
-                status: result.status,
-                data: result.status === "danger" ? result : undefined,
+        isIgnored(domain).then((ignored) => {
+            if (ignored) {
+                if (tabId)
+                    updateBadge(tabId, { status: "ignored" });
+                sendResponse({ status: "ignored" });
+                return;
+            }
+            checkDomain(domain).then((result) => {
+                if (tabId)
+                    updateBadge(tabId, result);
+                sendResponse({
+                    status: result.status,
+                    data: result.status === "danger" ? result : undefined,
+                });
             });
+        });
+        return true;
+    }
+    if (msg.type === "IGNORE_DOMAIN") {
+        ignoreDomain(msg.domain).then(() => sendResponse({ ok: true }));
+        return true;
+    }
+    if (msg.type === "UNIGNORE_DOMAIN") {
+        getIgnoredDomains().then(async (ignored) => {
+            delete ignored[msg.domain];
+            await chrome.storage.local.set({ ignoredDomains: ignored });
+            rebuildContextMenu();
+            sendResponse({ ok: true });
+        });
+        return true;
+    }
+    if (msg.type === "GET_IGNORED_DOMAINS") {
+        getIgnoredDomains().then((ignored) => {
+            const active = Object.fromEntries(Object.entries(ignored).filter(([, expiry]) => Date.now() < expiry));
+            sendResponse(active);
         });
         return true;
     }

@@ -117,6 +117,59 @@ document.addEventListener("DOMContentLoaded", async () => {
       </div>
     `;
     }
+    function formatTimeRemaining(ms) {
+        const h = Math.floor(ms / (1000 * 60 * 60));
+        const m = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60));
+        if (h > 0)
+            return `${h}h ${m}min`;
+        return `${m}min`;
+    }
+    function loadIgnoredSites() {
+        const badge = document.getElementById("ignored-badge");
+        const list = document.getElementById("ignored-list");
+        chrome.runtime.sendMessage({ type: "GET_IGNORED_DOMAINS" }, (ignored) => {
+            const entries = Object.entries(ignored || {}).filter(([, expiry]) => Date.now() < expiry);
+            badge.textContent = String(entries.length);
+            badge.className = entries.length > 0 ? "ignored-badge" : "ignored-badge empty";
+            if (entries.length === 0) {
+                list.innerHTML = `<div class="ignored-empty">${msg("noAcceptedRisks")}</div>`;
+                return;
+            }
+            list.innerHTML = entries.map(([domain, expiry]) => {
+                const remaining = formatTimeRemaining(expiry - Date.now());
+                const expiresText = msg("expiresIn", [remaining]);
+                return `
+          <div class="ignored-item">
+            <div class="ignored-info">
+              <div class="ignored-domain">${domain}</div>
+              <div class="ignored-expires">${expiresText}</div>
+            </div>
+            <button class="ignored-remove" data-domain="${domain}" title="×">×</button>
+          </div>
+        `;
+            }).join("");
+            list.querySelectorAll(".ignored-remove").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const domain = btn.dataset.domain;
+                    chrome.runtime.sendMessage({ type: "UNIGNORE_DOMAIN", domain }, () => {
+                        loadIgnoredSites();
+                    });
+                });
+            });
+        });
+    }
+    const toggleBtn = document.getElementById("ignored-toggle");
+    const ignoredList = document.getElementById("ignored-list");
+    const chevron = document.getElementById("ignored-chevron");
+    let ignoredOpen = false;
+    toggleBtn.addEventListener("click", () => {
+        ignoredOpen = !ignoredOpen;
+        ignoredList.style.display = ignoredOpen ? "flex" : "none";
+        chevron.classList.toggle("open", ignoredOpen);
+        if (ignoredOpen)
+            loadIgnoredSites();
+    });
+    loadIgnoredSites();
     function formatAge(days) {
         if (days == null)
             return msg("unknown");
