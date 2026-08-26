@@ -229,45 +229,27 @@ async function getThreshold(): Promise<number> {
   }
 }
 
+function iconPaths(prefix: string): Record<number, string> {
+  return Object.fromEntries(
+    [16, 32, 48, 128].map((s) => [s, chrome.runtime.getURL(`icons/icon-${prefix}-${s}.png`)])
+  );
+}
+
 function updateBadge(tabId: number, result: Pick<DomainCheckResult, "status">): void {
   const api = chrome.action;
 
   if (result.status === "danger" || result.status === "ignored") {
     api.setBadgeText({ text: "\u26a0", tabId });
     api.setBadgeBackgroundColor({ color: "#EF4444", tabId });
-    api.setIcon({
-      path: {
-        16: "icons/icon-danger-16.png",
-        32: "icons/icon-danger-32.png",
-        48: "icons/icon-danger-48.png",
-        128: "icons/icon-danger-128.png",
-      },
-      tabId,
-    });
+    api.setIcon({ path: iconPaths("danger"), tabId });
   } else if (result.status === "safe") {
     api.setBadgeText({ text: "\u2713", tabId });
     api.setBadgeBackgroundColor({ color: "#22C55E", tabId });
-    api.setIcon({
-      path: {
-        16: "icons/icon-safe-16.png",
-        32: "icons/icon-safe-32.png",
-        48: "icons/icon-safe-48.png",
-        128: "icons/icon-safe-128.png",
-      },
-      tabId,
-    });
+    api.setIcon({ path: iconPaths("safe"), tabId });
   } else {
     api.setBadgeText({ text: "?", tabId });
     api.setBadgeBackgroundColor({ color: "#94A3B8", tabId });
-    api.setIcon({
-      path: {
-        16: "icons/icon-default-16.png",
-        32: "icons/icon-default-32.png",
-        48: "icons/icon-default-48.png",
-        128: "icons/icon-default-128.png",
-      },
-      tabId,
-    });
+    api.setIcon({ path: iconPaths("default"), tabId });
   }
 }
 
