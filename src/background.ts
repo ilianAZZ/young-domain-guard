@@ -185,6 +185,13 @@ async function rebuildContextMenu(): Promise<void> {
   if (!chrome.contextMenus) return;
   try {
     await chrome.contextMenus.removeAll();
+
+    chrome.contextMenus.create({
+      id: "dg-check-link",
+      title: chrome.i18n.getMessage("checkLinkMenuTitle"),
+      contexts: ["link"],
+    });
+
     const ignored = await getIgnoredDomains();
     const active = Object.entries(ignored).filter(([, expiry]) => Date.now() < expiry);
 
@@ -219,6 +226,55 @@ async function rebuildContextMenu(): Promise<void> {
 }
 
 rebuildContextMenu();
+
+function notifyLinkCheck(titleKey: string, messageKey: string, iconPrefix: string, substitutions?: string[]): void {
+  if (!chrome.notifications) return;
+  chrome.notifications.create({
+    type: "basic",
+    iconUrl: chrome.runtime.getURL(`icons/icon-${iconPrefix}-128.png`),
+    title: chrome.i18n.getMessage(titleKey),
+    message: chrome.i18n.getMessage(messageKey, substitutions),
+    priority: iconPrefix === "danger" ? 2 : 0,
+  });
+}
+
+async function checkLinkFromContextMenu(linkUrl: string): Promise<void> {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(linkUrl);
+  } catch {
+    return;
+  }
+
+  if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+    return;
+  }
+
+  const domain = extractRootDomain(parsedUrl.hostname);
+
+  if (isSkippableDomain(domain)) {
+    notifyLinkCheck("linkCheckSafeTitle", "linkCheckSafeMessage", "safe", [domain]);
+    return;
+  }
+
+  const result = await checkDomain(domain);
+
+  if (result.status === "danger") {
+    notifyLinkCheck("linkCheckDangerTitle", "linkCheckDangerMessage", "danger", [domain, String(result.ageDays)]);
+  } else if (result.status === "safe") {
+    notifyLinkCheck("linkCheckSafeTitle", "linkCheckSafeMessage", "safe", [domain]);
+  } else {
+    notifyLinkCheck("linkCheckUnknownTitle", "linkCheckUnknownMessage", "default", [domain]);
+  }
+}
+
+if (chrome.contextMenus) {
+  chrome.contextMenus.onClicked.addListener((info) => {
+    if (info.menuItemId === "dg-check-link" && info.linkUrl) {
+      checkLinkFromContextMenu(info.linkUrl);
+    }
+  });
+}
 
 async function getThreshold(): Promise<number> {
   try {

@@ -155,6 +155,37 @@
   "bannerUnknownWarning": {
     "message": "Be careful — the authenticity of this site cannot be confirmed."
   },
+  "checkLinkMenuTitle": {
+    "message": "🛡 Check this link"
+  },
+  "linkCheckDangerTitle": {
+    "message": "⚠ Recent domain detected"
+  },
+  "linkCheckDangerMessage": {
+    "message": "$DOMAIN$ was registered $DAYS$ day(s) ago. Be cautious before opening this link.",
+    "placeholders": {
+      "domain": { "content": "$1" },
+      "days": { "content": "$2" }
+    }
+  },
+  "linkCheckSafeTitle": {
+    "message": "✓ Domain verified"
+  },
+  "linkCheckSafeMessage": {
+    "message": "$DOMAIN$ does not appear to be a recently registered domain.",
+    "placeholders": {
+      "domain": { "content": "$1" }
+    }
+  },
+  "linkCheckUnknownTitle": {
+    "message": "Domain cannot be verified"
+  },
+  "linkCheckUnknownMessage": {
+    "message": "We couldn't verify $DOMAIN$ (unsupported registry or extension).",
+    "placeholders": {
+      "domain": { "content": "$1" }
+    }
+  },
   "contextMenuTitle": {
     "message": "🛡 Domain Guard — Ignored sites"
   },

@@ -155,6 +155,37 @@
   "bannerUnknownWarning": {
     "message": "Soyez prudent — l'authenticité de ce site ne peut pas être confirmée."
   },
+  "checkLinkMenuTitle": {
+    "message": "🛡 Vérifier ce lien"
+  },
+  "linkCheckDangerTitle": {
+    "message": "⚠ Domaine récent détecté"
+  },
+  "linkCheckDangerMessage": {
+    "message": "$DOMAIN$ a été enregistré il y a $DAYS$ jour(s). Soyez prudent avant d'ouvrir ce lien.",
+    "placeholders": {
+      "domain": { "content": "$1" },
+      "days": { "content": "$2" }
+    }
+  },
+  "linkCheckSafeTitle": {
+    "message": "✓ Domaine vérifié"
+  },
+  "linkCheckSafeMessage": {
+    "message": "$DOMAIN$ ne semble pas être un domaine récemment enregistré.",
+    "placeholders": {
+      "domain": { "content": "$1" }
+    }
+  },
+  "linkCheckUnknownTitle": {
+    "message": "Domaine impossible à vérifier"
+  },
+  "linkCheckUnknownMessage": {
+    "message": "Impossible de vérifier $DOMAIN$ (registre ou extension non pris en charge).",
+    "placeholders": {
+      "domain": { "content": "$1" }
+    }
+  },
   "contextMenuTitle": {
     "message": "🛡 Domain Guard — Sites ignorés"
   },

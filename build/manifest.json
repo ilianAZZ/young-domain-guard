@@ -4,10 +4,11 @@
   "version": "1.1.0",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
-  "permissions": ["activeTab", "storage", "contextMenus"],
+  "permissions": ["activeTab", "storage", "contextMenus", "notifications"],
   "host_permissions": ["https://rdap.org/*", "https://*.rdap.org/*"],
   "background": {
-    "service_worker": "js/background.js"
+    "service_worker": "js/background.js",
+    "scripts": ["js/background.js"]
   },
   "content_scripts": [
     {

@@ -160,6 +160,11 @@ async function rebuildContextMenu() {
         return;
     try {
         await chrome.contextMenus.removeAll();
+        chrome.contextMenus.create({
+            id: "dg-check-link",
+            title: chrome.i18n.getMessage("checkLinkMenuTitle"),
+            contexts: ["link"],
+        });
         const ignored = await getIgnoredDomains();
         const active = Object.entries(ignored).filter(([, expiry]) => Date.now() < expiry);
         chrome.contextMenus.create({
@@ -193,6 +198,51 @@ async function rebuildContextMenu() {
     }
 }
 rebuildContextMenu();
+function notifyLinkCheck(titleKey, messageKey, iconPrefix, substitutions) {
+    if (!chrome.notifications)
+        return;
+    chrome.notifications.create({
+        type: "basic",
+        iconUrl: chrome.runtime.getURL(`icons/icon-${iconPrefix}-128.png`),
+        title: chrome.i18n.getMessage(titleKey),
+        message: chrome.i18n.getMessage(messageKey, substitutions),
+        priority: iconPrefix === "danger" ? 2 : 0,
+    });
+}
+async function checkLinkFromContextMenu(linkUrl) {
+    let parsedUrl;
+    try {
+        parsedUrl = new URL(linkUrl);
+    }
+    catch {
+        return;
+    }
+    if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+        return;
+    }
+    const domain = extractRootDomain(parsedUrl.hostname);
+    if (isSkippableDomain(domain)) {
+        notifyLinkCheck("linkCheckSafeTitle", "linkCheckSafeMessage", "safe", [domain]);
+        return;
+    }
+    const result = await checkDomain(domain);
+    if (result.status === "danger") {
+        notifyLinkCheck("linkCheckDangerTitle", "linkCheckDangerMessage", "danger", [domain, String(result.ageDays)]);
+    }
+    else if (result.status === "safe") {
+        notifyLinkCheck("linkCheckSafeTitle", "linkCheckSafeMessage", "safe", [domain]);
+    }
+    else {
+        notifyLinkCheck("linkCheckUnknownTitle", "linkCheckUnknownMessage", "default", [domain]);
+    }
+}
+if (chrome.contextMenus) {
+    chrome.contextMenus.onClicked.addListener((info) => {
+        if (info.menuItemId === "dg-check-link" && info.linkUrl) {
+            checkLinkFromContextMenu(info.linkUrl);
+        }
+    });
+}
 async function getThreshold() {
     try {
         const data = await chrome.storage.local.get("thresholdDays");
