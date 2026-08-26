@@ -20,15 +20,31 @@
       pointer-events: auto !important;
     `;
         const shadow = host.attachShadow({ mode: "closed" });
-        const ageDays = data.ageDays;
-        const daysText = ageDays === 1
-            ? i18n("dayCount", [String(ageDays)])
-            : i18n("dayCountPlural", [String(ageDays)]);
-        const creationDate = new Date(data.creationDate).toLocaleDateString(dateLocale, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-        });
+        const isUnknown = data.status === "unknown";
+        const popupClass = isUnknown ? "dg-popup dg-gray" : "dg-popup";
+        const titleClass = isUnknown ? "dg-title dg-gray" : "dg-title";
+        const iconClass = isUnknown ? "dg-warning-icon dg-gray" : "dg-warning-icon";
+        const closeClass = isUnknown ? "dg-close dg-gray" : "dg-close";
+        const ignoreClass = isUnknown ? "dg-ignore dg-gray" : "dg-ignore";
+        const icon = isUnknown ? "❓" : "⚠️";
+        const title = isUnknown ? i18n("bannerUnknownTitle") : i18n("bannerTitle");
+        const warning = isUnknown ? i18n("bannerUnknownWarning") : i18n("bannerWarning");
+        let details;
+        if (isUnknown) {
+            details = i18n("bannerUnknownDetails");
+        }
+        else {
+            const ageDays = data.ageDays;
+            const daysText = ageDays === 1
+                ? i18n("dayCount", [String(ageDays)])
+                : i18n("dayCountPlural", [String(ageDays)]);
+            const creationDate = new Date(data.creationDate).toLocaleDateString(dateLocale, {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+            });
+            details = i18n("bannerDetails", [`<strong>${daysText}</strong>`, creationDate]);
+        }
         shadow.innerHTML = `
       <style>
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700;900&display=swap');
@@ -185,22 +201,66 @@
         .dg-ignore:hover {
           color: rgba(254, 202, 202, 0.75);
         }
+
+        .dg-popup.dg-gray {
+          background: linear-gradient(160deg, #0c0a09 0%, #1c1917 30%, #292524 70%, #44403c 100%);
+          border-color: #78716c;
+          box-shadow:
+            0 0 60px rgba(120, 113, 108, 0.25),
+            0 0 120px rgba(120, 113, 108, 0.1),
+            0 24px 48px rgba(0, 0, 0, 0.5);
+          color: #f5f5f4;
+        }
+
+        .dg-warning-icon.dg-gray {
+          background: rgba(168, 162, 158, 0.15);
+          border-color: rgba(168, 162, 158, 0.4);
+        }
+
+        .dg-title.dg-gray {
+          color: #d6d3d1;
+        }
+
+        .dg-domain.dg-gray {
+          color: #a8a29e;
+        }
+
+        .dg-details.dg-gray {
+          color: #e7e5e4;
+        }
+
+        .dg-warning-text.dg-gray {
+          color: rgba(231, 229, 228, 0.7);
+        }
+
+        .dg-close.dg-gray:hover {
+          background: rgba(120, 113, 108, 0.4);
+          border-color: rgba(120, 113, 108, 0.6);
+        }
+
+        .dg-ignore.dg-gray {
+          color: rgba(231, 229, 228, 0.4);
+        }
+
+        .dg-ignore.dg-gray:hover {
+          color: rgba(231, 229, 228, 0.75);
+        }
       </style>
 
       <div class="dg-overlay">
-        <div class="dg-popup">
-          <div class="dg-warning-icon">⚠️</div>
-          <div class="dg-title">${i18n("bannerTitle")}</div>
-          <div class="dg-domain">${data.domain}</div>
-          <div class="dg-details">
-            ${i18n("bannerDetails", [`<strong>${daysText}</strong>`, creationDate])}
+        <div class="${popupClass}">
+          <div class="${iconClass}">${icon}</div>
+          <div class="${titleClass}">${title}</div>
+          <div class="dg-domain${isUnknown ? " dg-gray" : ""}">${data.domain}</div>
+          <div class="dg-details${isUnknown ? " dg-gray" : ""}">
+            ${details}
           </div>
-          <div class="dg-warning-text">
-            ${i18n("bannerWarning")}<br>
+          <div class="dg-warning-text${isUnknown ? " dg-gray" : ""}">
+            ${warning}<br>
             ${i18n("bannerVerify")}
           </div>
-          <button class="dg-close" title="${i18n("close")}">${i18n("bannerDismiss")}</button>
-          <button class="dg-ignore">${i18n("bannerIgnore")}</button>
+          <button class="${closeClass}" title="${i18n("close")}">${i18n("bannerDismiss")}</button>
+          <button class="${ignoreClass}">${i18n("bannerIgnore")}</button>
         </div>
       </div>
     `;
@@ -229,7 +289,7 @@
     chrome.runtime.sendMessage({ type: "CHECK_DOMAIN", url: window.location.href }, (result) => {
         if (chrome.runtime.lastError)
             return;
-        if (result && result.status === "danger" && result.data) {
+        if (result && (result.status === "danger" || result.status === "unknown") && result.data) {
             injectBanner(result.data);
         }
     });

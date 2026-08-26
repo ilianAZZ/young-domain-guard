@@ -146,6 +146,15 @@
   "bannerIgnore": {
     "message": "Ignorer pendant 24 heures"
   },
+  "bannerUnknownTitle": {
+    "message": "🛡️ Domaine impossible à vérifier"
+  },
+  "bannerUnknownDetails": {
+    "message": "Nous n'avons pas pu récupérer les informations d'enregistrement de ce domaine (registre ou extension non pris en charge)."
+  },
+  "bannerUnknownWarning": {
+    "message": "Soyez prudent — l'authenticité de ce site ne peut pas être confirmée."
+  },
   "contextMenuTitle": {
     "message": "🛡 Domain Guard — Sites ignorés"
   },

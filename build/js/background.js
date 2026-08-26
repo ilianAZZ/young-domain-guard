@@ -262,7 +262,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                     updateBadge(tabId, result);
                 sendResponse({
                     status: result.status,
-                    data: result.status === "danger" ? result : undefined,
+                    data: (result.status === "danger" || result.status === "unknown") ? result : undefined,
                 });
             });
         });

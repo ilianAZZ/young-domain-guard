@@ -146,6 +146,15 @@
   "bannerIgnore": {
     "message": "Ignore for 24 hours"
   },
+  "bannerUnknownTitle": {
+    "message": "🛡️ Domain cannot be verified"
+  },
+  "bannerUnknownDetails": {
+    "message": "We couldn't retrieve registration details for this domain (unsupported registry or extension)."
+  },
+  "bannerUnknownWarning": {
+    "message": "Be careful — the authenticity of this site cannot be confirmed."
+  },
   "contextMenuTitle": {
     "message": "🛡 Domain Guard — Ignored sites"
   },
