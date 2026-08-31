@@ -27,7 +27,7 @@ An in-memory cache of recent domain check results (domain name, registration dat
 
 ## External Requests
 
-The extension makes requests to the public **RDAP (Registration Data Access Protocol)** API at `https://rdap.org` to retrieve domain registration dates. These requests contain only the domain name being checked and no user-identifying information.
+The extension makes requests to the public **RDAP (Registration Data Access Protocol)** system to retrieve domain registration dates. Lookups start at `https://rdap.org`, which redirects to the domain's official registry RDAP server (for example Verisign for `.com`/`.net`, or the relevant country registry for a ccTLD). These requests contain only the domain name being checked and no user-identifying information.
 
 No other external requests are made. No analytics, telemetry, or tracking services are used.
 
