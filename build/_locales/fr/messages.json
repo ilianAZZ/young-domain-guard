@@ -204,5 +204,11 @@
   },
   "close": {
     "message": "Fermer"
+  },
+  "localAddress": {
+    "message": "Adresse locale ou IP — non vérifiée"
+  },
+  "registryUnavailable": {
+    "message": "Le registre ne répond pas, réessayez plus tard"
   }
 }

@@ -204,5 +204,11 @@
   },
   "close": {
     "message": "Close"
+  },
+  "localAddress": {
+    "message": "Local address or IP — not checked"
+  },
+  "registryUnavailable": {
+    "message": "Registry not responding, try again later"
   }
 }

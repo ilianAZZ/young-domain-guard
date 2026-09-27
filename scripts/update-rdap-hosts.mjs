@@ -31,6 +31,7 @@ for (const [, urls] of bootstrap.services) {
 const hostPermissions = [
   "https://rdap.org/*",
   "https://*.rdap.org/*",
+  "https://data.iana.org/*",
   ...[...hosts].sort().map((h) => `https://${h}/*`),
 ];
 

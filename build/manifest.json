@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "permissions": [
@@ -13,6 +13,7 @@
   "host_permissions": [
     "https://rdap.org/*",
     "https://*.rdap.org/*",
+    "https://data.iana.org/*",
     "https://ccrdap.twnic.tw/*",
     "https://keetmans.omadhina.co.na/*",
     "https://nic.samsung/*",
@@ -240,6 +241,7 @@
     "https://rdap.nic.olayangroup/*",
     "https://rdap.nic.one/*",
     "https://rdap.nic.open/*",
+    "https://rdap.nic.or.kr/*",
     "https://rdap.nic.osaka/*",
     "https://rdap.nic.ovh/*",
     "https://rdap.nic.paris/*",
@@ -258,7 +260,6 @@
     "https://rdap.nic.prudential/*",
     "https://rdap.nic.quebec/*",
     "https://rdap.nic.racing/*",
-    "https://rdap.nic.radio/*",
     "https://rdap.nic.re/*",
     "https://rdap.nic.review/*",
     "https://rdap.nic.rodeo/*",

@@ -42,15 +42,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             domainEl.textContent = url.protocol.replace(":", "");
             return;
         }
-        const hostname = url.hostname.replace(/^www\./, "");
-        const parts = hostname.split(".");
-        const domain = parts.length > 2 ? parts.slice(-2).join(".") : hostname;
-        domainEl.textContent = domain;
-        chrome.runtime.sendMessage({ type: "GET_DOMAIN_INFO", domain }, (result) => {
+        domainEl.textContent = url.hostname.replace(/^www\./, "");
+        chrome.runtime.sendMessage({ type: "GET_DOMAIN_INFO", hostname: url.hostname }, (result) => {
             if (!result) {
                 showUnknown(msg("verificationError"));
                 return;
             }
+            if (result.domain)
+                domainEl.textContent = result.domain;
             renderResult(result);
         });
     }
@@ -100,6 +99,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
         </div>
       `;
+        }
+        else if (result.status === "local") {
+            showUnknown(msg("localAddress"));
+        }
+        else if (result.reason === "unavailable") {
+            showUnknown(msg("registryUnavailable"));
         }
         else {
             showUnknown(msg("cannotVerify"));

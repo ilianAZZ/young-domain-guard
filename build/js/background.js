@@ -1,9 +1,14 @@
 "use strict";
 const DEFAULT_THRESHOLD_DAYS = 30;
 const CACHE_TTL_MS = 1000 * 60 * 60 * 4; // 4 hours
-const RDAP_TIMEOUT_MS = 8000;
+const UNAVAILABLE_CACHE_TTL_MS = 1000 * 60 * 5; // 5 minutes: transient failures are retried soon
+const RDAP_TIMEOUT_MS = 10000;
+const RDAP_ATTEMPTS = 2;
+const BOOTSTRAP_URL = "https://data.iana.org/rdap/dns.json";
+const BOOTSTRAP_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 const IGNORE_DURATION_MS = 1000 * 60 * 60 * 24; // 24 hours
 const cache = new Map();
+const inFlight = new Map();
 function extractRootDomain(hostname) {
     const parts = hostname.replace(/^www\./, "").split(".");
     if (parts.length <= 2)
@@ -30,9 +35,24 @@ function daysSince(dateStr) {
     const now = new Date();
     return Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24));
 }
+const LOCAL_TLDS = ["localhost", "local", "test", "internal", "lan", "home", "arpa", "example", "invalid", "onion"];
+// Hosts that can never be looked up in a public registry: localhost, IP addresses,
+// single-label intranet names and reserved / local-network TLDs.
+function isLocalOrIpHost(hostname) {
+    const host = hostname.toLowerCase().replace(/\.$/, "");
+    if (!host)
+        return true;
+    if (host.startsWith("[") || host.includes(":"))
+        return true; // IPv6
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host))
+        return true; // IPv4
+    if (!host.includes("."))
+        return true; // localhost, intranet hostnames
+    const tld = host.slice(host.lastIndexOf(".") + 1);
+    return LOCAL_TLDS.includes(tld);
+}
 function isSkippableDomain(domain) {
     const skip = [
-        "localhost", "127.0.0.1", "0.0.0.0",
         "google.com", "google.fr", "youtube.com", "facebook.com",
         "twitter.com", "x.com", "github.com", "wikipedia.org",
         "amazon.com", "amazon.fr", "microsoft.com", "apple.com",
@@ -40,75 +60,158 @@ function isSkippableDomain(domain) {
         "netflix.com", "discord.com", "cloudflare.com", "mozilla.org",
         "tiktok.com", "snapchat.com", "paypal.com", "adobe.com",
     ];
-    if (/^\d+\.\d+\.\d+\.\d+$/.test(domain)) {
-        return true;
-    }
-    if (skip.includes(domain)) {
-        return true;
-    }
-    if (domain.startsWith("chrome://")) {
-        return true;
-    }
-    if (domain.startsWith("brave://")) {
-        return true;
-    }
-    if (domain.startsWith("data:")) {
-        return true;
-    }
-    if (domain.startsWith("blob:")) {
-        return true;
-    }
-    return false;
+    return skip.includes(domain);
 }
-async function fetchRDAPCreationDate(domain) {
+// Returns the registrable domain to check for a hostname, or null when the host
+// must not be checked (local address, IP, well-known domain).
+function domainToCheck(hostname) {
+    if (isLocalOrIpHost(hostname))
+        return null;
+    const domain = extractRootDomain(hostname.toLowerCase().replace(/\.$/, ""));
+    if (isSkippableDomain(domain))
+        return null;
+    return domain;
+}
+let bootstrapPromise = null;
+function parseBootstrap(data) {
+    const map = new Map();
+    for (const [tlds, urls] of data.services) {
+        // Prefer https; host_permissions only cover https registry hosts.
+        const url = urls.find((u) => u.startsWith("https://")) ?? urls[0];
+        if (!url)
+            continue;
+        const base = url.replace(/^http:\/\//, "https://").replace(/\/?$/, "/");
+        for (const tld of tlds)
+            map.set(tld.toLowerCase(), base);
+    }
+    return map;
+}
+// IANA's RDAP bootstrap registry (TLD -> registry RDAP server). Querying the
+// registry directly avoids rdap.org's redirect hop, which regularly takes several seconds.
+function getBootstrap() {
+    if (!bootstrapPromise) {
+        bootstrapPromise = loadBootstrap().then((map) => {
+            if (!map)
+                bootstrapPromise = null; // retry on next lookup
+            return map;
+        });
+    }
+    return bootstrapPromise;
+}
+async function loadBootstrap() {
+    let stored;
+    try {
+        stored = (await chrome.storage.local.get("rdapBootstrap")).rdapBootstrap;
+        if (stored && Date.now() - stored.fetchedAt < BOOTSTRAP_TTL_MS) {
+            return parseBootstrap(stored.data);
+        }
+    }
+    catch {
+        // ignore storage errors
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), RDAP_TIMEOUT_MS);
     try {
-        const res = await fetch(`https://rdap.org/domain/${domain}`, {
+        const res = await fetch(BOOTSTRAP_URL, { signal: controller.signal });
+        if (!res.ok)
+            throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        await chrome.storage.local.set({ rdapBootstrap: { fetchedAt: Date.now(), data } });
+        return parseBootstrap(data);
+    }
+    catch (err) {
+        console.warn("[YoungDomainGuard] RDAP bootstrap fetch failed:", err instanceof Error ? err.message : err);
+        // A stale copy is still far better than nothing.
+        return stored ? parseBootstrap(stored.data) : null;
+    }
+    finally {
+        clearTimeout(timeout);
+    }
+}
+async function rdapUrlFor(domain) {
+    const bootstrap = await getBootstrap();
+    if (!bootstrap)
+        return `https://rdap.org/domain/${domain}`;
+    const tld = domain.slice(domain.lastIndexOf(".") + 1);
+    const base = bootstrap.get(tld);
+    return base ? `${base}domain/${domain}` : null;
+}
+async function fetchRDAPOnce(url, domain) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), RDAP_TIMEOUT_MS);
+    try {
+        const res = await fetch(url, {
             signal: controller.signal,
             redirect: "follow",
             headers: { Accept: "application/rdap+json, application/json" },
         });
-        clearTimeout(timeout);
         if (!res.ok) {
             console.warn(`[YoungDomainGuard] RDAP returned ${res.status} for ${domain}`);
-            return null;
+            // 404 = registry has no data for it; rate limits and server errors are transient.
+            return res.status === 404 ? { kind: "unsupported" } : { kind: "unavailable" };
         }
         const data = await res.json();
         if (data.events && Array.isArray(data.events)) {
             const registration = data.events.find((e) => e.eventAction === "registration");
             if (registration && registration.eventDate) {
-                return registration.eventDate;
+                return { kind: "found", creationDate: registration.eventDate };
             }
         }
         console.warn(`[YoungDomainGuard] No registration event found for ${domain}`);
-        return null;
+        return { kind: "unsupported" };
     }
     catch (err) {
-        clearTimeout(timeout);
         if (err instanceof Error && err.name === "AbortError") {
             console.warn(`[YoungDomainGuard] RDAP timeout for ${domain}`);
         }
         else if (err instanceof Error) {
             console.warn(`[YoungDomainGuard] RDAP error for ${domain}:`, err.message);
         }
-        return null;
+        return { kind: "unavailable" };
+    }
+    finally {
+        clearTimeout(timeout);
     }
 }
-async function checkDomain(domain) {
-    const cached = cache.get(domain);
-    if (cached && Date.now() - cached.checkedAt < CACHE_TTL_MS) {
-        return cached;
+async function fetchRDAPCreationDate(domain) {
+    const url = await rdapUrlFor(domain);
+    if (!url) {
+        console.warn(`[YoungDomainGuard] No RDAP service for ${domain}`);
+        return { kind: "unsupported" };
     }
-    const creationDate = await fetchRDAPCreationDate(domain);
+    let result = { kind: "unavailable" };
+    for (let attempt = 0; attempt < RDAP_ATTEMPTS && result.kind === "unavailable"; attempt++) {
+        result = await fetchRDAPOnce(url, domain);
+    }
+    return result;
+}
+function isCacheFresh(result) {
+    const ttl = result.reason === "unavailable" ? UNAVAILABLE_CACHE_TTL_MS : CACHE_TTL_MS;
+    return Date.now() - result.checkedAt < ttl;
+}
+function checkDomain(domain) {
+    const cached = cache.get(domain);
+    if (cached && isCacheFresh(cached)) {
+        return Promise.resolve(cached);
+    }
+    // Share one lookup between concurrent requests (tab load + popup + context menu).
+    let pending = inFlight.get(domain);
+    if (!pending) {
+        pending = lookupDomain(domain).finally(() => inFlight.delete(domain));
+        inFlight.set(domain, pending);
+    }
+    return pending;
+}
+async function lookupDomain(domain) {
+    const lookup = await fetchRDAPCreationDate(domain);
     let result;
-    if (creationDate) {
-        const age = daysSince(creationDate);
+    if (lookup.kind === "found") {
+        const age = daysSince(lookup.creationDate);
         const thresholdDays = await getThreshold();
         const isRecent = age <= thresholdDays;
         result = {
             domain,
-            creationDate,
+            creationDate: lookup.creationDate,
             ageDays: age,
             isRecent,
             status: isRecent ? "danger" : "safe",
@@ -122,6 +225,7 @@ async function checkDomain(domain) {
             ageDays: null,
             isRecent: false,
             status: "unknown",
+            reason: lookup.kind,
             checkedAt: Date.now(),
         };
     }
@@ -220,9 +324,9 @@ async function checkLinkFromContextMenu(linkUrl) {
     if (!["http:", "https:"].includes(parsedUrl.protocol)) {
         return;
     }
-    const domain = extractRootDomain(parsedUrl.hostname);
-    if (isSkippableDomain(domain)) {
-        notifyLinkCheck("linkCheckSafeTitle", "linkCheckSafeMessage", "safe", [domain]);
+    const domain = domainToCheck(parsedUrl.hostname);
+    if (!domain) {
+        notifyLinkCheck("linkCheckSafeTitle", "linkCheckSafeMessage", "safe", [parsedUrl.hostname]);
         return;
     }
     const result = await checkDomain(domain);
@@ -289,8 +393,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             sendResponse({ status: "unknown" });
             return true;
         }
-        const domain = extractRootDomain(parsedUrl.hostname);
-        if (isSkippableDomain(domain)) {
+        const domain = domainToCheck(parsedUrl.hostname);
+        if (!domain) {
             if (tabId)
                 updateBadge(tabId, { status: "safe" });
             sendResponse({ status: "safe" });
@@ -339,9 +443,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return true;
     }
     if (msg.type === "GET_DOMAIN_INFO") {
-        const domain = msg.domain;
-        if (!domain) {
+        const hostname = msg.hostname;
+        if (!hostname) {
             sendResponse({ status: "unknown" });
+            return true;
+        }
+        if (isLocalOrIpHost(hostname)) {
+            sendResponse({ status: "local", domain: hostname });
+            return true;
+        }
+        const domain = domainToCheck(hostname);
+        if (!domain) {
+            sendResponse({ status: "safe", domain: extractRootDomain(hostname), creationDate: null, ageDays: null });
             return true;
         }
         checkDomain(domain).then((result) => {
