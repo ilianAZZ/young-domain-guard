@@ -56,17 +56,33 @@ Results are cached for 4 hours to avoid repeated lookups. Major well-known domai
 
 ### From source
 
-1. Clone the repository
-2. Install dependencies and build:
+**Requirements:**
+
+- OS: any OS supported by Node.js (Windows, macOS, Linux)
+- [Node.js](https://nodejs.org/en/download) 20.x or later (includes npm)
+
+**Steps:**
+
+1. Clone the repository:
 
    ```bash
-   npm install
-   npm run build
+   git clone https://github.com/ilianAZZ/young-domain-guard.git
+   cd young-domain-guard
    ```
 
-3. Load the extension in your browser:
+2. Run the build script (installs dependencies via `npm ci` — using the exact versions pinned in `package-lock.json` — then runs `npm run build`):
+
+   ```bash
+   ./build.sh
+   ```
+
+   `npm run build` invokes the TypeScript compiler (`tsc`), which compiles the source files in `src/` (`background.ts`, `content.ts`, `i18n.ts`, `popup.ts`) into `build/js/*.js`, per the settings in `tsconfig.json`. No other transform, bundler, or minifier is involved. The rest of `build/` (`manifest.json`, `icons/`, `_locales/`, `popup.html`) is static and already committed as-is.
+
+3. The extension to load/review is the entire `build/` directory, which now matches exactly what's published to the stores:
    - **Chrome/Brave**: Go to `chrome://extensions`, enable "Developer mode", click "Load unpacked", and select the `build` folder
    - **Firefox**: Go to `about:debugging#/runtime/this-firefox`, click "Load Temporary Add-on", and select `build/manifest.json`
+
+`scripts/update-rdap-hosts.mjs` is a separate, optional maintenance script (not part of the build) that regenerates the `host_permissions` list in `build/manifest.json` from IANA's public RDAP bootstrap registry. It is not required to reproduce this build, since `build/manifest.json` is already committed with the current list.
 
 ## 🛠️ Development
 

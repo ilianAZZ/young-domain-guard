@@ -307,7 +307,12 @@ interface AlertData {
     { type: "CHECK_DOMAIN", url: window.location.href },
     (result) => {
       if (chrome.runtime.lastError) return;
-      if (result && (result.status === "danger" || result.status === "unknown") && result.data) {
+      if (!result || !result.data) return;
+      // A failed lookup (timeout, network error) is not a reason to block the page:
+      // only warn when the registry itself can't vouch for the domain.
+      const shouldWarn = result.status === "danger"
+        || (result.status === "unknown" && result.data.reason === "unsupported");
+      if (shouldWarn) {
         injectBanner(result.data as AlertData);
       }
     }
