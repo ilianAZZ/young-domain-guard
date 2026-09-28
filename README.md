@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://addons.mozilla.org/en-US/firefox/addon/young-domain-guard/">
+  <a href="https://addons.mozilla.org/firefox/addon/young-domain-guard/">
     <img src="https://img.shields.io/badge/Firefox-Add--on-FF7139?logo=firefox-browser&logoColor=white" alt="Firefox Add-on" />
   </a>
   <a href="https://chromewebstore.google.com/detail/young-domain-guard/hhkcimdgkdddoiimfgdhfelplkaogppg">
@@ -51,7 +51,7 @@ Results are cached for 4 hours to avoid repeated lookups. Major well-known domai
 
 ### From store
 
-- 🦊 **Firefox**: [Young Domain Guard on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/young-domain-guard/)
+- 🦊 **Firefox**: [Young Domain Guard on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/young-domain-guard/)
 - 🌐 **Chrome/Brave**: [Young Domain Guard on Chrome Web Store](https://chromewebstore.google.com/detail/young-domain-guard/hhkcimdgkdddoiimfgdhfelplkaogppg)
 
 ### From source
